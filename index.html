@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="日程助手">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>日程助手</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 导航 -->
+<div class="nav" id="nav">
+  <div class="nav-brand">📅 日程助手</div>
+  <div class="nav-tabs" id="navTabs">
+    <button class="nav-tab active" data-page="home">首页</button>
+    <button class="nav-tab" data-page="schedules">日程</button>
+    <button class="nav-tab" data-page="calendar">日历</button>
+    <button class="nav-tab" data-page="settings">设置</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ===== 首页 ===== -->
+  <div class="page active" id="page-home">
+    <div class="home-hero">
+      <div class="hero-text">
+        <h2>📅 日程助手</h2>
+        <p>拍照识别日程，AI 自动提取信息。支持中国节假日日历。</p>
+      </div>
+      <div class="hero-actions">
+        <div class="upload-area" id="uploadArea">
+          <div class="upload-icon">📸</div>
+          <div class="upload-text">
+            <strong>拍照或选图识别</strong>
+            <span>从相册选择截图或拍照</span>
+          </div>
+        </div>
+        <div class="upload-hint-row">
+          <button class="btn btn-outline btn-sm upload-hint-btn" id="cameraBtn">📷 拍照</button>
+          <button class="btn btn-outline btn-sm upload-hint-btn" id="albumBtn">🖼 相册</button>
+          <button class="btn btn-outline btn-sm upload-hint-btn" id="manualAddBtn">✏️ 手动添加</button>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" style="display:none">
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none">
+      </div>
+    </div>
+
+    <!-- 手动添加表单 -->
+    <div class="preview-panel" id="manualPanel" style="display:none">
+      <div class="preview-header">
+        <h3>✏️ 手动添加日程</h3>
+      </div>
+      <form id="manualForm">
+        <div class="form-row">
+          <div class="form-group flex-2">
+            <label>📌 事项</label>
+            <input type="text" id="mTitle" required placeholder="如：见客户张先生">
+          </div>
+          <div class="form-group">
+            <label>📅 全天</label>
+            <label class="toggle">
+              <input type="checkbox" id="mAllDay">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>📅 日期 *</label>
+            <input type="date" id="mDate" required>
+          </div>
+          <div class="form-group" id="mTimeGroup">
+            <label>⏰ 时间</label>
+            <input type="time" id="mTime">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>📍 地点</label>
+            <input type="text" id="mLocation" placeholder="国贸大厦A座">
+          </div>
+          <div class="form-group">
+            <label>👤 会见人</label>
+            <input type="text" id="mPerson" placeholder="张先生">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>⏱ 提前提醒</label>
+          <select id="mReminder">
+            <option value="15">15 分钟前</option>
+            <option value="30" selected>30 分钟前</option>
+            <option value="60">1 小时前</option>
+            <option value="120">2 小时前</option>
+            <option value="1440">1 天前</option>
+          </select>
+        </div>
+        <div class="preview-actions">
+          <button type="button" class="btn btn-outline" onclick="hideManualForm()">取消</button>
+          <button type="submit" class="btn btn-primary">✅ 添加日程</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 处理状态 -->
+    <div class="status-panel" id="statusPanel" style="display:none">
+      <div class="status-loading" id="statusLoading">
+        <div class="spinner"></div>
+        <span id="statusMessage">处理中…</span>
+      </div>
+      <div class="status-error" id="statusError" style="display:none">
+        <div class="error-icon">⚠️</div>
+        <div class="error-text" id="errorText"></div>
+        <button class="btn btn-outline" onclick="hideStatus()">关闭</button>
+      </div>
+    </div>
+
+    <!-- 识别结果预览 -->
+    <div class="preview-panel" id="previewPanel" style="display:none">
+      <div class="preview-header">
+        <h3>📋 识别结果</h3>
+        <span class="badge badge-ai">AI 识别</span>
+      </div>
+      <form id="scheduleForm">
+        <div class="form-row">
+          <div class="form-group flex-2">
+            <label>📌 事项</label>
+            <input type="text" id="fTitle" required placeholder="如：见客户张先生">
+          </div>
+          <div class="form-group">
+            <label>📅 全天</label>
+            <label class="toggle">
+              <input type="checkbox" id="fAllDay">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>📅 日期 *</label>
+            <input type="date" id="fDate" required>
+          </div>
+          <div class="form-group" id="fTimeGroup">
+            <label>⏰ 时间</label>
+            <input type="time" id="fTime">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>📍 地点</label>
+            <input type="text" id="fLocation" placeholder="国贸大厦A座">
+          </div>
+          <div class="form-group">
+            <label>👤 会见人</label>
+            <input type="text" id="fPerson" placeholder="张先生">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>⏱ 提前提醒</label>
+          <select id="fReminder">
+            <option value="15">15 分钟前</option>
+            <option value="30" selected>30 分钟前</option>
+            <option value="60">1 小时前</option>
+            <option value="120">2 小时前</option>
+            <option value="1440">1 天前</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>📝 备注</label>
+          <textarea id="fDescription" rows="2" placeholder="补充信息…"></textarea>
+        </div>
+        <div class="preview-actions">
+          <button type="button" class="btn btn-outline" onclick="hidePreview()">取消</button>
+          <button type="button" class="btn btn-outline" onclick="retryAnalyze()">🔄 重新识别</button>
+          <button type="submit" class="btn btn-primary">✅ 确认添加</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 即将到来 -->
+    <div class="section">
+      <div class="section-header">
+        <h3>⏰ 即将到来</h3>
+        <span class="count-badge" id="upcomingCount">0</span>
+      </div>
+      <div class="schedule-list" id="upcomingList">
+        <div class="table-header">
+          <span>时间</span>
+          <span>会面人/活动名</span>
+          <span>地点</span>
+          <span>具体情况</span>
+          <span></span>
+        </div>
+        <div class="empty-hint">暂无即将到来的日程</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <h3>🕐 近期日程</h3>
+      </div>
+      <div class="schedule-list" id="recentList">
+        <div class="table-header">
+          <span>时间</span>
+          <span>会面人/活动名</span>
+          <span>地点</span>
+          <span>具体情况</span>
+          <span></span>
+        </div>
+        <div class="empty-hint">暂无日程</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 全部日程 ===== -->
+  <div class="page" id="page-schedules">
+    <div class="page-header">
+      <h2>📋 全部日程</h2>
+      <div class="page-actions">
+        <button class="btn btn-outline btn-sm" onclick="exportSchedules()">📤 导出</button>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('importInput').click()">📥 导入</button>
+      </div>
+      <input type="file" id="importInput" accept=".json" style="display:none">
+    </div>
+    <div class="schedule-list full" id="allScheduleList">
+      <div class="table-header">
+        <span>时间</span>
+        <span>会面人/活动名</span>
+        <span>地点</span>
+        <span>具体情况</span>
+        <span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 日历 ===== -->
+  <div class="page" id="page-calendar">
+    <div class="page-header">
+      <h2>📅 日历</h2>
+      <div class="calendar-nav">
+        <button class="btn btn-outline btn-sm" onclick="changeMonth(-1)">◀</button>
+        <span class="calendar-month-title" id="calendarMonthTitle"></span>
+        <button class="btn btn-outline btn-sm" onclick="changeMonth(1)">▶</button>
+        <button class="btn btn-outline btn-sm" onclick="goToday()" style="margin-left:8px">今天</button>
+      </div>
+    </div>
+    <div class="calendar-legend">
+      <span class="legend-item legend-rest"><span class="legend-box legend-box-rest"></span> 休息日</span>
+      <span class="legend-item legend-work"><span class="legend-box legend-box-work"></span> 调休上班</span>
+      <span class="legend-item legend-has-schedule"><span class="legend-box legend-box-blue"></span> 有日程</span>
+      <span class="legend-item legend-today"><span class="legend-box legend-box-blue"></span> 今天</span>
+    </div>
+    <div class="calendar-grid" id="calendarGrid"></div>
+    <div class="calendar-holiday-list">
+      <h4>🏖 本月节假日</h4>
+      <div id="holidayList" class="holiday-items"></div>
+    </div>
+    <div class="calendar-schedule-list">
+      <h4>📋 本日日程</h4>
+      <div id="dayScheduleList" class="day-schedule-items empty-hint">点击日期查看当日日程</div>
+    </div>
+  </div>
+
+  <!-- ===== 设置 ===== -->
+  <div class="page" id="page-settings">
+    <div class="page-header">
+      <h2>⚙️ 设置</h2>
+    </div>
+    <div class="settings-section">
+      <h4>🔑 AI 配置</h4>
+      <div class="form-group">
+        <label>AI 提供商</label>
+        <select id="fAiProvider">
+          <option value="gemini">Google Gemini（免费）⭐</option>
+          <option value="deepseek">DeepSeek API</option>
+          <option value="aliyun">阿里云百炼·通义千问</option>
+        </select>
+      </div>
+      <div class="form-group" id="deepseekField">
+        <label>DeepSeek API Key</label>
+        <input type="password" id="fDeepseekKey" placeholder="sk-xxxxxxxxxxxxxxxx">
+      </div>
+      <div class="form-group" id="geminiField" style="display:none">
+        <label>Google Gemini API Key</label>
+        <input type="password" id="fGeminiKey" placeholder="xxxxxxxxxxxxxxxxxxxx">
+        <p class="hint">在 <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> 获取，免费</p>
+      </div>
+      <div class="form-group" id="aliyunField" style="display:none">
+        <label>阿里云百炼 API Key</label>
+        <input type="password" id="fAliyunKey" placeholder="sk-xxxxxxxxxxxxxxxx">
+      </div>
+    </div>
+    <div class="settings-section">
+      <h4>🎯 默认提醒</h4>
+      <div class="form-group">
+        <label>默认提前提醒时间</label>
+        <select id="fDefaultReminder">
+          <option value="15">15 分钟</option>
+          <option value="30">30 分钟</option>
+          <option value="60" selected>1 小时</option>
+          <option value="120">2 小时</option>
+          <option value="1440">1 天</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h4>💾 数据</h4>
+      <p class="hint" style="margin-top:0">所有数据存储在手机本地浏览器缓存中，清除浏览器数据会丢失日程。</p>
+      <div class="settings-actions">
+        <button class="btn btn-outline btn-sm" onclick="clearAllData()">🗑 清除所有数据</button>
+      </div>
+    </div>
+    <div class="settings-actions">
+      <button class="btn btn-primary" onclick="saveSettings()">💾 保存设置</button>
+      <span class="saved-hint" id="savedHint" style="display:none">✅ 已保存</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
